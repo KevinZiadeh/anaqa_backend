@@ -1,0 +1,305 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider      = "prisma-client"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+  output        = "../generated/prisma"
+  moduleFormat  = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CLIENT
+  OWNER
+  ADMIN
+}
+
+enum StoreType {
+  BARBERSHOP
+  SALON
+  SPA
+  BEAUTY_CENTER
+}
+
+enum ServiceCategory {
+  HAIRCUT
+  COLORING
+  STYLING
+  BEARD
+  SHAVING
+  MANICURE
+  PEDICURE
+  MASSAGE
+  FACIAL
+  WAXING
+  MAKEUP
+  OTHER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum NotificationType {
+  BOOKING_REMINDER
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+}
+
+model User {
+  id                String      @id @default(uuid())
+  email             String      @unique
+  password          String
+  firstName         String
+  lastName          String
+  phone             String?
+  address           String?
+  avatar            String?
+  role              UserRole    @default(CLIENT)
+  isEmailVerified   Boolean     @default(false)
+  emailVerifyToken  String?     @unique
+  resetPasswordToken String?    @unique
+  resetPasswordExpires DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  
+  // Relations
+  ownedStores       Store[]
+  bookings          Booking[]
+  bookmarks         Bookmark[]
+  reviews           Review[]
+  notifications     Notification[]
+  refreshTokens RefreshToken[]
+
+  @@index([email])
+  @@index([emailVerifyToken])
+  @@index([resetPasswordToken])
+}
+
+model RefreshToken {
+  id           String   @id @default(cuid())
+  token        String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+
+  @@index([token])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Store {
+  id              String      @id @default(uuid())
+  name            String
+  type            StoreType
+  description     String?
+  phone           String
+  email           String
+  address         String
+  city            String
+  postalCode      String
+  country         String      @default("France")
+  latitude        Float?
+  longitude       Float?
+  coverImage      String?
+  images          String[]    @default([])
+  isActive        Boolean     @default(true)
+  
+  // Store owner
+  ownerId         String
+  owner           User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  // Relations
+  services        Service[]
+  bookings        Booking[]
+  workingHours    WorkingHours[]
+  bookmarks       Bookmark[]
+  reviews         Review[]
+  staff           Staff[]
+
+  @@index([ownerId])
+  @@index([type])
+  @@index([city])
+  @@index([isActive])
+  @@index([latitude, longitude])
+}
+
+model Service {
+  id              String          @id @default(uuid())
+  name            String
+  description     String?
+  category        ServiceCategory
+  price           Float
+  duration        Int             // in minutes
+  isActive        Boolean         @default(true)
+  
+  storeId         String
+  store           Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  // Relations
+  bookings        Booking[]
+
+  @@index([storeId])
+  @@index([category])
+  @@index([isActive])
+}
+
+model Staff {
+  id              String      @id @default(uuid())
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  avatar          String?
+  specialty       String?
+  isActive        Boolean     @default(true)
+  
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  // Relations
+  bookings        Booking[]
+  availability    StaffAvailability[]
+
+  @@index([storeId])
+  @@index([isActive])
+}
+
+model WorkingHours {
+  id              String      @id @default(uuid())
+  dayOfWeek       DayOfWeek
+  openTime        String      // Format: "09:00"
+  closeTime       String      // Format: "18:00"
+  isClosed        Boolean     @default(false)
+  
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, dayOfWeek])
+  @@index([storeId])
+}
+
+model StaffAvailability {
+  id              String      @id @default(uuid())
+  date            DateTime    @db.Date
+  startTime       String
+  endTime         String
+  isAvailable     Boolean     @default(true)
+  
+  staffId         String
+  staff           Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, date])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  date            DateTime      @db.Date
+  startTime       String        // Format: "14:30"
+  endTime         String
+  status          BookingStatus @default(PENDING)
+  notes           String?
+  totalPrice      Float
+  
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  storeId         String
+  store           Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  serviceId       String
+  service         Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  
+  staffId         String?
+  staff           Staff?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([date, startTime])
+  @@index([status])
+}
+
+model Bookmark {
+  id              String      @id @default(uuid())
+  
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime    @default(now())
+
+  @@unique([userId, storeId])
+  @@index([userId])
+  @@index([storeId])
+}
+
+model Review {
+  id              String      @id @default(uuid())
+  rating          Int         // 1-5
+  content         String?
+  
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([userId, storeId])
+  @@index([storeId])
+  @@index([rating])
+}
+
+model Notification {
+  id              String      @id @default(uuid())
+  type            NotificationType
+  title           String
+  message         String
+  isRead          Boolean     @default(false)
+  
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime    @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
