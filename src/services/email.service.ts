@@ -77,15 +77,15 @@ class EmailService {
       throw new Error("Rate limit exceeded. Please try again later.");
     }
     const frontendUrl = process.env["FRONTEND_URL"]!;
-    const verificationUrl = `${frontendUrl}/profile?verify=${verifyToken}`;
+    const verificationUrl = `${frontendUrl}/profile?state=verify&token=${verifyToken}`;
 
     this.sendTemplateEmail(
       email,
-      "Verify your email address",
-      "verification email",
+      "Verify Your Email - ANAQA",
+      "verification email new",
       {
         firstname: firstName,
-        verification_url: verificationUrl,
+        verification_link: verificationUrl,
       }
     );
   }
@@ -93,10 +93,7 @@ class EmailService {
   /**
    * Sends the password reset email using a Mailgun template.
    */
-  async sendPasswordResetEmail(email: string, 
-    firstName: string,
-    
-    resetToken: string) {
+  async sendPasswordResetEmail(email: string, resetToken: string) {
     if (!this.checkRateLimit(email)) {
       throw new Error("Rate limit exceeded. Please try again later.");
     }
@@ -105,10 +102,40 @@ class EmailService {
 
     this.sendTemplateEmail(
       email,
-      "Reset your password",
-      "password reset email",
+      "Reset Your Password - ANAQA",
+      "forgot password new",
       {
-        reset_url: resetUrl,
+        reset_password_link: resetUrl,
+      }
+    );
+  }
+
+  /**
+   * Sends the booking cancellation email using a Mailgun template.
+   */
+  async sendBookingCancellation(
+    email: string,
+    client_name: string,
+    appointment_date: string,
+    appointment_time: string,
+    reschedule_link: string,
+    salon_name: string,
+    service_name: string
+  ) {
+    if (!this.checkRateLimit(email)) {
+      throw new Error("Rate limit exceeded. Please try again later.");
+    }
+    this.sendTemplateEmail(
+      email,
+      `Confirmed: Your Appointment at ${salon_name} is Canceled`,
+      "booking cancelled",
+      {
+        client_name,
+        appointment_date,
+        appointment_time,
+        reschedule_link,
+        salon_name,
+        service_name,
       }
     );
   }

@@ -9,7 +9,7 @@ import cors, { type FastifyCorsOptions } from '@fastify/cors'
 export default fp<FastifyCorsOptions>(async (fastify) => {
   fastify.register(cors, {
     origin: 'http://localhost:8081',   // your frontend dev URL
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'OPTIONS', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 })

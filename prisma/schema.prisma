@@ -44,9 +44,9 @@ enum ServiceCategory {
 }
 
 enum BookingStatus {
-  PENDING
   CONFIRMED
-  CANCELLED
+  CANCELLED_SHOP
+  CANCELLED_USER
   COMPLETED
   NO_SHOW
 }
@@ -225,10 +225,9 @@ model StaffAvailability {
 
 model Booking {
   id              String        @id @default(uuid())
-  date            DateTime      @db.Date
-  startTime       String        // Format: "14:30"
-  endTime         String
-  status          BookingStatus @default(PENDING)
+  date            DateTime
+  duration        Int           @default(30) // minutes
+  status          BookingStatus @default(CONFIRMED)
   notes           String?
   totalPrice      Float
   
@@ -249,7 +248,8 @@ model Booking {
 
   @@index([userId])
   @@index([storeId])
-  @@index([date, startTime])
+  @@index([serviceId])
+  @@index([date, duration])
   @@index([status])
 }
 
