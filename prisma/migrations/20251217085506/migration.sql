@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Service" ADD COLUMN     "priceLocale" DOUBLE PRECISION NOT NULL DEFAULT 89500;

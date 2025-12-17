@@ -21,7 +21,7 @@ const PasswordSchema = z
   .refine((val) => /[A-Z]/.test(val), "PasswordNotComplex")
   .refine((val) => /[0-9]/.test(val), "PasswordNotComplex");
 
-// --- User Schemas ---
+// #region: User Schemas
 
 export const registerSchema = z
   .object({
@@ -78,6 +78,16 @@ export const updateProfileSchema = z.object({
   firstName: z.string().min(1, "FirstnameRequired").optional(),
   lastName: z.string().min(1, "LastnameRequired").optional(),
 });
+
+// #endregion
+
+// #region: Bookmark Schemas
+
+export const createBookmarkSchema = z.object({
+  storeId: z.uuid("NoStore"),
+});
+
+// #endregion
 
 // --- Store Schemas ---
 

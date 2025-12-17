@@ -126,6 +126,7 @@ model Store {
   coverImage      String?
   images          String[]    @default([])
   isActive        Boolean     @default(true)
+  rating          Int         @default(3)
   
   // Store owner
   ownerId         String
@@ -155,6 +156,7 @@ model Service {
   description     String?
   category        ServiceCategory
   price           Float
+  priceLocale     Float           @default(89500)
   duration        Int             // in minutes
   isActive        Boolean         @default(true)
   

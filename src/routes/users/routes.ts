@@ -233,7 +233,7 @@ export default async function userRoutes(
         const decoded = fastify.jwt.verify(refreshToken) as JWTPayload;
 
         if (decoded["type"] !== "refresh") {
-          return reply.code(403).send({
+          return reply.status(403).send({
             error: "OperationFailed",
             details: ["AuthenticationRequired"],
           });
@@ -245,7 +245,7 @@ export default async function userRoutes(
         });
 
         if (!storedToken) {
-          return reply.code(403).send({
+          return reply.status(403).send({
             error: "OperationFailed",
             details: ["AuthenticationRequired"],
           });
@@ -256,7 +256,7 @@ export default async function userRoutes(
           await prisma.refreshToken.delete({
             where: { token: refreshToken },
           });
-          return reply.code(403).send({
+          return reply.status(403).send({
             error: "OperationFailed",
             details: ["AuthenticationRequired"],
           });

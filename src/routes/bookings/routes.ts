@@ -213,7 +213,6 @@ export default async function bookingRoutes(
       const include = {
         store: {
           select: {
-            id: true,
             name: true,
             address: true,
             city: true,
