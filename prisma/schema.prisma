@@ -17,30 +17,17 @@ datasource db {
 
 enum UserRole {
   CLIENT
+  STAFFs
   OWNER
   ADMIN
 }
 
-enum StoreType {
-  BARBERSHOP
-  SALON
-  SPA
-  BEAUTY_CENTER
-}
-
 enum ServiceCategory {
-  HAIRCUT
-  COLORING
-  STYLING
-  BEARD
-  SHAVING
-  MANICURE
-  PEDICURE
-  MASSAGE
-  FACIAL
-  WAXING
+  BARBER
+  HAIRSTYLIST
+  NAILS
   MAKEUP
-  OTHER
+  SPA
 }
 
 enum BookingStatus {
@@ -111,32 +98,30 @@ model RefreshToken {
 }
 
 model Store {
-  id              String      @id @default(uuid())
+  id              String         @id @default(uuid())
   name            String
-  type            StoreType
   description     String?
   phone           String
-  email           String
   address         String
-  city            String
-  postalCode      String
-  country         String      @default("France")
+  directions      String?
   latitude        Float?
   longitude       Float?
   coverImage      String?
-  images          String[]    @default([])
-  isActive        Boolean     @default(true)
-  rating          Int         @default(3)
+  images          String[]       @default([])
+  isActive        Boolean        @default(true)
+  rating          Int            @default(3)
+  trendingScore   Int            @default(5)
   
   // Store owner
   ownerId         String
-  owner           User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner           User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
   
   // Relations
-  services        Service[]
+  serviceGroups   ServiceGroup[] // 1. Groups contain the ordering logic
+  services        Service[]      // 2. Direct access to all services (optional, but useful)
   bookings        Booking[]
   workingHours    WorkingHours[]
   bookmarks       Bookmark[]
@@ -144,10 +129,27 @@ model Store {
   staff           Staff[]
 
   @@index([ownerId])
-  @@index([type])
-  @@index([city])
   @@index([isActive])
   @@index([latitude, longitude])
+}
+
+model ServiceGroup {
+  id              String    @id @default(uuid())
+  name            String    @default("_ungrouped") // Default name if you create a placeholder
+  order           Int       @default(0)            // Defines the group's position
+  
+  storeId         String
+  store           Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  services        Service[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  
+  @@unique([storeId, order]) // A store cannot have two groups with the same order
+  @@unique([storeId, name]) // Prevent duplicate group names (e.g., two "Hair" groups)
+  @@index([storeId])
 }
 
 model Service {
@@ -157,19 +159,30 @@ model Service {
   category        ServiceCategory
   price           Float
   priceLocale     Float           @default(89500)
-  duration        Int             // in minutes
+  duration        Int             // in minutes      
   isActive        Boolean         @default(true)
+  isFeatured      Boolean         @default(false)
+  featureOrder    Int?
   
+  // Grouping & Ordering
+  order           Int             @default(0) // Order within the specific group
+  
+  // Relations
+  serviceGroupId  String
+  serviceGroup    ServiceGroup    @relation(fields: [serviceGroupId], references: [id], onDelete: Cascade)
+
   storeId         String
   store           Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
   
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   
-  // Relations
   bookings        Booking[]
 
+  @@unique([serviceGroupId, order]) // Services in a group (including _ungrouped) cannot have same order
+
   @@index([storeId])
+  @@index([serviceGroupId])
   @@index([category])
   @@index([isActive])
 }

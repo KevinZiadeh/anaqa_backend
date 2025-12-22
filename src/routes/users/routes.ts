@@ -500,7 +500,7 @@ export default async function userRoutes(
     }
   );
 
-  // Update Profile
+  // Update User Profile
   fastify.put<{ Body: UpdateProfileBody }>(
     "/profile",
     {

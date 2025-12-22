@@ -6,8 +6,8 @@ import {
 } from "@/middleware/auth.middleware.js";
 import {
   validate,
-  createBookingSchema,
-  updateBookingStatusSchema,
+  // createBookingSchema,
+  // updateBookingStatusSchema,
 } from "@/schemas/validation.schemas.js";
 import emailService from "@/services/email.service.js";
 
@@ -210,12 +210,16 @@ export default async function bookingRoutes(
       const userId = request.currentUser!.id;
       const { status, upcoming } = request.query;
       const currentDate = new Date();
-      const include = {
+      const select = {
+        id: true,
+        date: true,
+        status: true,
+        totalPrice: true,
         store: {
           select: {
+            id: true,
             name: true,
             address: true,
-            city: true,
             phone: true,
             longitude: true,
             latitude: true,
@@ -223,9 +227,7 @@ export default async function bookingRoutes(
         },
         service: {
           select: {
-            id: true,
             name: true,
-            duration: true,
           },
         },
       };
@@ -238,7 +240,7 @@ export default async function bookingRoutes(
 
       const upcomingBookings = await prisma.booking.findMany({
         where: upcomingWhere,
-        include,
+        select,
         orderBy: { date: "asc" },
       });
 
@@ -272,7 +274,7 @@ export default async function bookingRoutes(
 
       const pastBookings = await prisma.booking.findMany({
         where: pastWhere,
-        include,
+        select,
         orderBy: { date: "desc" },
       });
 

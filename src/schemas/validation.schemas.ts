@@ -1,7 +1,6 @@
 import { z, ZodObject } from "zod";
 
 import {
-  StoreType,
   ServiceCategory,
   BookingStatus,
   DayOfWeek,
@@ -91,83 +90,80 @@ export const createBookmarkSchema = z.object({
 
 // --- Store Schemas ---
 
-// Use z.enum to link directly to the Prisma enum
-const storeTypeEnum = z.enum(StoreType);
+// // Use z.enum to link directly to the Prisma enum
+// export const createStoreSchema = z.object({
+//   name: z.string().min(1, "Name is required"),
+//   description: z.string().optional(),
+//   phone: z.string().min(1, "Phone is required"),
+//   email: z.email("Invalid email format"),
+//   address: z.string().min(1, "Address is required"),
+//   city: z.string().min(1, "City is required"),
+//   postalCode: z.string().min(1, "Postal code is required"),
+//   country: z.string().default("France"),
+//   latitude: z.number().optional(),
+//   longitude: z.number().optional(),
+// });
 
-export const createStoreSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  type: storeTypeEnum,
-  description: z.string().optional(),
-  phone: z.string().min(1, "Phone is required"),
-  email: z.email("Invalid email format"),
-  address: z.string().min(1, "Address is required"),
-  city: z.string().min(1, "City is required"),
-  postalCode: z.string().min(1, "Postal code is required"),
-  country: z.string().default("France"),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-});
+// // Use the base schema and .partial() for updates
+// export const updateStoreSchema = createStoreSchema.partial();
 
-// Use the base schema and .partial() for updates
-export const updateStoreSchema = createStoreSchema.partial();
+// // --- Service Schemas ---
 
-// --- Service Schemas ---
+// const serviceCategoryEnum = z.enum(ServiceCategory);
 
-const serviceCategoryEnum = z.enum(ServiceCategory);
+// export const createServiceSchema = z.object({
+//   name: z.string().min(1, "Name is required"),
+//   description: z.string().optional(),
+//   category: serviceCategoryEnum,
+//   price: z.number().positive("Price must be positive"),
+//   duration: z.number().int().positive("Duration must be a positive integer"), // in minutes
+//   storeId: zodUuid.describe("Store ID is required to link the service"),
+// });
 
-export const createServiceSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  description: z.string().optional(),
-  category: serviceCategoryEnum,
-  price: z.number().positive("Price must be positive"),
-  duration: z.number().int().positive("Duration must be a positive integer"), // in minutes
-  storeId: zodUuid.describe("Store ID is required to link the service"),
-});
+// // For update, omit the storeId to prevent accidental re-assignment
+// export const updateServiceSchema = createServiceSchema
+//   .partial()
+//   .omit({ storeId: true });
 
-// For update, omit the storeId to prevent accidental re-assignment
-export const updateServiceSchema = createServiceSchema
-  .partial()
-  .omit({ storeId: true });
+// // --- Booking Schemas ---
 
-// --- Booking Schemas ---
+// const bookingStatusEnum = z.enum(BookingStatus);
 
-const bookingStatusEnum = z.enum(BookingStatus);
+// export const createBookingSchema = z.object({
+//   // Use z.string().datetime() or a date-refinement like you had,
+//   // ensuring the string format matches your backend's expectation (e.g., ISO 8601).
+//   // I'll keep your original simple date refinement for continuity.
+//   date: z
+//     .string()
+//     .refine(
+//       (date) => !isNaN(Date.parse(date)),
+//       "Invalid date format (must be parseable)"
+//     ),
+//   startTime: z.string().regex(timeRegex, "Invalid time format (HH:MM)"),
+//   storeId: zodUuid,
+//   serviceId: zodUuid,
+//   staffId: zodUuid.optional(), // Staff can be optional based on your Prisma schema's `staffId String?`
+//   notes: z.string().optional(),
+// });
 
-export const createBookingSchema = z.object({
-  // Use z.string().datetime() or a date-refinement like you had,
-  // ensuring the string format matches your backend's expectation (e.g., ISO 8601).
-  // I'll keep your original simple date refinement for continuity.
-  date: z
-    .string()
-    .refine(
-      (date) => !isNaN(Date.parse(date)),
-      "Invalid date format (must be parseable)"
-    ),
-  startTime: z.string().regex(timeRegex, "Invalid time format (HH:MM)"),
-  storeId: zodUuid,
-  serviceId: zodUuid,
-  staffId: zodUuid.optional(), // Staff can be optional based on your Prisma schema's `staffId String?`
-  notes: z.string().optional(),
-});
+// export const updateBookingStatusSchema = z.object({
+//   status: bookingStatusEnum,
+// });
 
-export const updateBookingStatusSchema = z.object({
-  status: bookingStatusEnum,
-});
+// // --- Staff Schemas ---
 
-// --- Staff Schemas ---
+// export const createStaffSchema = z.object({
+//   firstName: z.string().min(1, "First name is required"),
+//   lastName: z.string().min(1, "Last name is required"),
+//   email: z.email("Invalid email format").optional(), // Based on your Prisma schema: `email String?`
+//   phone: z.string().optional(),
+//   specialty: z.string().optional(),
+//   storeId: zodUuid,
+// });
 
-export const createStaffSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-  email: z.email("Invalid email format").optional(), // Based on your Prisma schema: `email String?`
-  phone: z.string().optional(),
-  specialty: z.string().optional(),
-  storeId: zodUuid,
-});
-
-export const updateStaffSchema = createStaffSchema
-  .partial()
-  .omit({ storeId: true });
+// export const updateStaffSchema = createStaffSchema
+//   .partial()
+//   .omit({ storeId: true });
 
 // --- Working Hours Schemas ---
 
@@ -199,17 +195,13 @@ export const updateReviewSchema = z.object({
 
 export const searchStoresSchema = z.object({
   query: z.string().optional(),
-  type: storeTypeEnum.optional(), // Reusing the enum
-  city: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
-  radius: z.number().optional(), // in km
   page: z.number().int().positive().default(1),
   limit: z.number().int().positive().max(100).default(20),
 });
 
-// --- Validation Middleware ---
-// Assuming a fastify/express-like Request and Reply interface.
+// #region: Validation Middleware
 
 // Define a type for your request object to include validatedData
 type RequestWithValidation = {
@@ -262,3 +254,4 @@ export function validate(schema: ZodObject): ValidationMiddleware {
     }
   };
 }
+// #endregion

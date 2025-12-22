@@ -25,27 +25,31 @@ export default async function favoriteRoutes(
         include: {
           store: {
             select: {
+              id: true,
               name: true,
+              coverImage: true,
               rating: true,
               address: true,
               longitude: true,
               latitude: true,
-              coverImage: true,
               _count: {
                 select: {
                   reviews: true,
                 },
               },
               services: {
-                take: 3,
+                where: {
+                  isActive: true, 
+                  isFeatured: true
+                },
                 orderBy: {
-                  createdAt: "asc",
+                  featureOrder: "asc",
                 },
                 select: {
                   name: true,
-                  price: true,
-                  priceLocale: true,
                   duration: true,
+                  price: true,
+                  priceLocale: true
                 },
               },
             },

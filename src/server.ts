@@ -1,6 +1,5 @@
 import Fastify from 'fastify'
 import app from './app.js'
-import notificationService from './services/notification.service.js'
 import { prisma } from '../lib/prisma.js'
 
 // Create Fastify instance
@@ -31,7 +30,8 @@ async function start() {
     await fastify.register(app)
 
     // // Start notification cron jobs
-    // notificationService.startAll?.()
+    // TODO trending service
+    // TODO notificationService.startAll?.()
 
     const port = Number(process.env["PORT"]) || 3000
     const host = process.env["HOST"] || '0.0.0.0'
