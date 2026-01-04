@@ -227,10 +227,10 @@ export default async function userRoutes(
       preHandler: validate(refreshTokenSchema) as any,
     },
     async (request, reply) => {
-      const { refreshToken } = request.validatedData;
+      const { token } = request.validatedData;
 
       try {
-        const decoded = fastify.jwt.verify(refreshToken) as JWTPayload;
+        const decoded = fastify.jwt.verify(token) as JWTPayload;
 
         if (decoded["type"] !== "refresh") {
           return reply.status(403).send({
@@ -241,7 +241,7 @@ export default async function userRoutes(
 
         // Verify token exists in database
         const storedToken = await prisma.refreshToken.findUnique({
-          where: { token: refreshToken },
+          where: { token },
         });
 
         if (!storedToken) {
@@ -254,7 +254,7 @@ export default async function userRoutes(
         // Check if token has expired
         if (storedToken.expiresAt < new Date()) {
           await prisma.refreshToken.delete({
-            where: { token: refreshToken },
+            where: { token },
           });
           return reply.status(403).send({
             error: "OperationFailed",
@@ -264,7 +264,7 @@ export default async function userRoutes(
 
         // Remove used refresh token from database
         await prisma.refreshToken.delete({
-          where: { token: refreshToken },
+          where: { token },
         });
 
         const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
@@ -372,7 +372,10 @@ export default async function userRoutes(
     async (request, reply) => {
       const { email } = request.validatedData;
 
-      const user = await prisma.user.findUnique({ where: { email } });
+      const user = await prisma.user.findUnique({ where: { email,
+
+        role: UserRole.CLIENT
+       } });
 
       // Don't reveal if email exists
       if (!user) {

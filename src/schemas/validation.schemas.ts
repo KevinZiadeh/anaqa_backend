@@ -5,6 +5,7 @@ import {
   BookingStatus,
   DayOfWeek,
 } from "../../generated/prisma/client.js";
+import { SortOptions } from "@/routes/stores/routes.js";
 
 // Helper regex for HH:MM time format
 const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
@@ -42,7 +43,7 @@ export const loginSchema = z.object({
 });
 
 export const refreshTokenSchema = z.object({
-  token: z.email("TokenRequired"),
+  token: z.string().min(1, "TokenRequired"),
 });
 
 export const forgotPasswordSchema = z.object({
@@ -191,15 +192,45 @@ export const updateReviewSchema = z.object({
   content: z.string().optional(),
 });
 
-// --- Search Schemas ---
+// #region: Search Schemas
 
 export const searchStoresSchema = z.object({
-  query: z.string().optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-  page: z.number().int().positive().default(1),
-  limit: z.number().int().positive().max(100).default(20),
+  longitude: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .pipe(z.number().min(-180).max(180))
+    .optional(),
+  latitude: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .pipe(z.number().min(-90).max(90))
+    .optional(),
+  serviceCategory: z.enum(ServiceCategory).optional(),
+  storeOrService: z.string().min(1).max(100).optional(),
+  minimumRating: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .pipe(z.number().min(0).max(5))
+    .optional(),
+  maxPrice: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .pipe(z.number().min(0))
+    .optional(),
+  radius: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .pipe(z.number().min(0))
+    .optional(),
+  sort: z.enum(SortOptions).default(SortOptions.TRENDING),
+  page: z
+    .string()
+    .transform((val) => parseInt(val, 10))
+    .pipe(z.number().int().min(1))
+    .default(1),
 });
+
+// #endregion
 
 // #region: Validation Middleware
 

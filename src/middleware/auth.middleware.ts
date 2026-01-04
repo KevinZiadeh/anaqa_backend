@@ -50,12 +50,19 @@ export async function authenticate(
     // 2. Fetch the full user from the database
     // `request.user.userId` comes from the augmented FastifyJWT type
     const user = await prisma.user.findUnique({
-      where: { id: request.user.userId },
+      where: { id: request.user.userId, },
     });
 
     if (!user) {
       console.error('Authentication failed: User not found for ID', request.user.userId);
       return reply.status(401).send({ error: "OperationFailed", details: ['AuthenticationRequired'] });
+    }
+    if (user.role !== request.user.role) {
+      console.error('Role mismatch: Token role', request.user.role, 'does not match DB role', user.role);
+      return reply.status(401).send({
+        error: "OperationFailed",
+        details: ["AuthenticationRequired"],
+      });
     }
 
     // 3. Attach the user to the request

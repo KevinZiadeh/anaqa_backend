@@ -9,30 +9,24 @@ import emailService from "@/services/email.service.js";
 
 import { prisma } from "../../../lib/prisma.js";
 import { FastifyInstance } from "fastify";
-import { ServiceCategory, Store } from "../../../generated/prisma/client.js";
+import {
+  Prisma,
+  ServiceCategory,
+  Store,
+} from "../../../generated/prisma/client.js";
+import z from "zod";
 
 // interface StoresSearchQuery {}
 
-const SortOptions = {
+export const SortOptions = {
   TRENDING: "TRENDING",
   RATING: "RATING",
+  CLOSEST: "CLOSEST",
   PRICE_ASC: "PRICE_ASC",
   PRICE_DESC: "PRICE_DESC",
 } as const;
 
-type SortOptions =
-  typeof SortOptions[keyof typeof SortOptions];
-
-type SearchStoresParams = {
-  longitude?: number;
-  latitude?: number;
-  serviceCategory?: ServiceCategory;
-  storeName?: string;
-  minimumRating?: number;
-  maxPrice?: number;
-  sort?: SortOptions;
-  page?: number;
-};
+type SortOptions = (typeof SortOptions)[keyof typeof SortOptions];
 
 type StoresLandingQuery = Pick<Store, "longitude" | "latitude">;
 
@@ -41,144 +35,227 @@ export default async function storeRoutes(
   _options: any
 ) {
   // Search Stores
-// searchStoresSchema
-  // fastify.get<{ Querystring: StoresSearchQuery }>('/', async (request, reply) => {
-  //   const {
-  //     query,
-  //     type,
-  //     city,
-  //     latitude,
-  //     longitude,
-  //     radius = 10,
-  //     page = 1,
-  //     limit = 20
-  //   } = request.query;
+  fastify.get<{ Querystring: z.infer<typeof searchStoresSchema> }>(
+    "/",
+    { preHandler: validate(searchStoresSchema) as any },
+    async (request, reply) => {
+      const {
+        longitude,
+        latitude,
+        serviceCategory,
+        storeOrService,
+        minimumRating,
+        maxPrice,
+        sort,
+        radius,
+        page,
+      } = request.query;
 
-  //   const skip = (page - 1) * limit;
+      const limit = 10;
+      const safePage = Math.max(page ?? 1, 1);
+      const offset = (safePage - 1) * limit;
 
-  //   // Build where clause
-  //   const where = {
-  //     isActive: true,
-  //     ...(type && { type }),
-  //     ...(city && { city: { contains: city, mode: 'insensitive' } }),
-  //     ...(query && {
-  //       OR: [
-  //         { name: { contains: query, mode: 'insensitive' } },
-  //         { description: { contains: query, mode: 'insensitive' } },
-  //       ],
-  //     }),
-  //   };
+      // Use provided coordinates or default to Beirut
+      const userLat = latitude ?? 33.8938;
+      const userLon = longitude ?? 35.5018;
 
-  //   // If location-based search
-  //   if (latitude && longitude) {
-  //     // This is a simplified distance calculation
-  //     // For production, use PostGIS or similar
-  //     const latRange = radius / 111; // 1 degree ≈ 111km
-  //     const lonRange = radius / (111 * Math.cos(latitude * Math.PI / 180));
+      const conditions: Prisma.Sql[] = [
+        Prisma.sql`"isLive" = true`,
+        Prisma.sql`latitude IS NOT NULL`,
+        Prisma.sql`longitude IS NOT NULL`,
+      ];
 
-  //     where.latitude = {
-  //       gte: latitude - latRange,
-  //       lte: latitude + latRange,
-  //     };
-  //     where.longitude = {
-  //       gte: longitude - lonRange,
-  //       lte: longitude + lonRange,
-  //     };
-  //   }
+      // storeOrService filter
+      if (storeOrService) {
+        const searchTerm = `%${storeOrService.toLowerCase()}%`;
+        conditions.push(
+          Prisma.sql`(
+          LOWER(name) LIKE ${searchTerm}
+          OR EXISTS (
+            SELECT 1 FROM "Service" srv_search 
+            WHERE srv_search."storeId" = "Store"."id" 
+            AND srv_search."isActive" = true 
+            AND LOWER(srv_search.name) LIKE ${searchTerm}
+          )
+        )`
+        );
+      }
 
-  //   SELECT
-  //   s.id,
-  //   s.name,
-  //   s.type,
-  //   s.description,
-  //   s.address,
-  //   s.phone,
-  //   s.city,
-  //   s.latitude,
-  //   s.longitude,
-  //   s."coverImage",
-  //   s.images,
-  //   s.rating,
-  //   COALESCE(json_agg(
-  //     json_build_object(
-  //       'id', srv.id,
-  //       'name', srv.name,
-  //       'description', srv.description,
-  //       'category', srv.category,
-  //       'price', srv.price,
-  //       'priceLocale', srv."priceLocale",
-  //       'duration', srv.duration
-  //     )
-  //   ) FILTER (WHERE srv.id IS NOT NULL), '[]') AS services,
-  //   COALESCE(rv.review_count, 0) AS "_count.reviews",
-  //   earth_distance(
-  //     ll_to_earth(${latitude}, ${longitude}),
-  //     ll_to_earth(s.latitude, s.longitude)
-  //   ) AS distance
-  // FROM "Store" s
-  // LEFT JOIN "Service" srv ON srv."storeId" = s.id AND srv."isActive" = true
-  // LEFT JOIN (
-  //   SELECT "storeId", COUNT(*) AS review_count
-  //   FROM "Review"
-  //   GROUP BY "storeId"
-  // ) rv ON rv."storeId" = s.id
-  // WHERE
-  //   s.latitude IS NOT NULL
-  //   AND s.longitude IS NOT NULL
-  //   AND s."isActive" = true
-  // GROUP BY s.id, rv.review_count
-  // ORDER BY distance ASC;
-  // `,
+      // Minimum rating
+      if (minimumRating !== undefined) {
+        conditions.push(Prisma.sql`rating >= ${minimumRating}`);
+      }
 
-  //   const [stores, total] = await Promise.all([
-  //     prisma.store.findMany({
-  //       where,
-  //       skip,
-  //       take: limit,
-  //       include: {
-  //         reviews: {
-  //           select: {
-  //             rating: true,
-  //           },
-  //         },
-  //         _count: {
-  //           select: {
-  //             reviews: true,
-  //             bookings: true,
-  //           },
-  //         },
-  //       },
-  //       orderBy: { createdAt: 'desc' },
-  //     }),
-  //     prisma.store.count({ where }),
-  //   ]);
+      // Service Category
+      if (serviceCategory) {
+        conditions.push(Prisma.sql`EXISTS (
+        SELECT 1 FROM "Service" srv_cat 
+        WHERE srv_cat."storeId" = "Store"."id" 
+        AND srv_cat."isActive" = true 
+        AND srv_cat.category = ${serviceCategory}
+      )`);
+      }
 
-  //   // Calculate average rating for each store
-  //   const storesWithRatings = stores.map(store => {
-  //     const avgRating = store.reviews.length > 0
-  //       ? store.reviews.reduce((sum, r) => sum + r.rating, 0) / store.reviews.length
-  //       : 0;
+      // Max Price
+      if (maxPrice !== undefined) {
+        conditions.push(Prisma.sql`(
+        SELECT MAX(srv_price.price)
+        FROM "Service" srv_price 
+        WHERE srv_price."storeId" = "Store"."id" 
+        AND srv_price."isActive" = true
+      ) <= ${maxPrice}`);
+      }
 
-  //     return {
-  //       ...store,
-  //       averageRating: Math.round(avgRating * 10) / 10,
-  //       totalReviews: store._count.reviews,
-  //       reviews: undefined, // Remove detailed reviews
-  //     };
-  //   });
+      // Radius
+      if (radius !== undefined) {
+        conditions.push(Prisma.sql`earth_distance(
+          ll_to_earth(${userLat}, ${userLon}),
+          ll_to_earth(latitude, longitude)
+        ) <= ${radius}`);
+      }
 
-  //   return reply.send({
-  //     stores: storesWithRatings,
-  //     pagination: {
-  //       page,
-  //       limit,
-  //       total,
-  //       pages: Math.ceil(total / limit),
-  //     },
-  //   });
-  // });
+      const whereClause =
+       conditions.length > 0
+          ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+          : Prisma.empty;
 
-  // Get Landing Page Stores 
+      // Determine sort column and order based on sort option
+      let orderByClause: Prisma.Sql;
+      switch (sort) {
+        case SortOptions.TRENDING:
+          orderByClause = Prisma.sql`sd."trendingScore" DESC`;
+          break;
+        case SortOptions.RATING:
+          orderByClause = Prisma.sql`sd.rating DESC`;
+          break;
+        case SortOptions.CLOSEST:
+          orderByClause = Prisma.sql`sd.distance ASC`;
+          break;
+        case SortOptions.PRICE_ASC:
+          orderByClause = Prisma.sql`min_price ASC NULLS LAST`;
+          break;
+        case SortOptions.PRICE_DESC:
+          orderByClause = Prisma.sql`min_price DESC NULLS LAST`;
+          break;
+        default:
+          orderByClause = Prisma.sql`sd."trendingScore" DESC`;
+      }
+
+
+
+      // Main query with CTE to calculate distance once and filter early
+      const stores = await prisma.$queryRaw<
+        {
+          id: string;
+          name: string;
+          coverImage: string | null;
+          address: string;
+          rating: number;
+          _count: {
+            reviews: number;
+          };
+          distance: number;
+          services: {
+            name: string;
+            duration: number;
+            price: number;
+            priceLocale: number;
+          }[];
+          min_price: number | null;
+          total_count: number;
+        }[]
+      >`
+      WITH store_distances AS (
+        SELECT
+          id,
+          name,
+          "coverImage",
+          address,
+          rating,
+          "trendingScore",
+          earth_distance(
+            ll_to_earth(${userLat}, ${userLon}),
+            ll_to_earth(latitude, longitude)
+          ) AS distance
+        FROM "Store"
+        ${whereClause}
+      ),
+      min_prices AS (
+        SELECT 
+          "storeId",
+          MIN(price) AS min_price
+        FROM "Service"
+        WHERE "isActive" = true
+        GROUP BY "storeId"
+      )
+      SELECT
+        sd.id,
+        sd.name,
+        sd."coverImage",
+        sd.address,
+        sd.rating,
+        jsonb_build_object(
+          'reviews',
+          COALESCE(rv.review_count, 0)
+        ) AS "_count",
+        sd.distance,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'name', srv.name,
+              'duration', srv.duration,
+              'price', srv.price,
+              'priceLocale', srv."priceLocale"
+            )
+            ORDER BY srv."featureOrder" NULLS LAST
+          ) FILTER (WHERE srv.id IS NOT NULL),
+          '[]'
+        ) AS services,
+        mp.min_price,
+        COUNT(*) OVER() AS total_count
+      FROM store_distances sd
+      LEFT JOIN (
+        SELECT "storeId", COUNT(*) AS review_count
+        FROM "Review"
+        GROUP BY "storeId"
+      ) rv ON rv."storeId" = sd.id
+      LEFT JOIN "Service" srv ON srv."storeId" = sd.id 
+        AND srv."isActive" = true 
+        AND srv."isFeatured" = true
+      LEFT JOIN min_prices mp ON mp."storeId" = sd.id
+      GROUP BY 
+        sd.id, 
+        sd.name, 
+        sd."coverImage", 
+        sd.address, 
+        sd.rating, 
+        sd."trendingScore",
+        sd.distance,
+        rv.review_count, 
+        mp.min_price
+      ORDER BY ${orderByClause}
+      LIMIT ${limit} OFFSET ${offset};
+    `;
+
+      const totalCount =
+        stores && stores.length > 0 ? stores[0]!.total_count : 0;
+      const hasMore = offset + limit < totalCount;
+
+      const cleanedStores = stores.map(
+        ({ min_price, total_count, ...store }) => store
+      );
+
+      return reply.send({
+        data: cleanedStores,
+        pagination: {
+          page: safePage,
+          hasMore,
+        },
+      });
+    }
+  );
+
+  // Get Landing Page Stores
   fastify.get<{ Querystring: StoresLandingQuery }>(
     "/landing",
     async (request, reply) => {
@@ -217,9 +294,9 @@ export default async function storeRoutes(
             coverImage: string | null;
             address: string;
             rating: number;
-            latitude: number;
-            longitude: number;
-            "_count.reviews": number;
+            _count: {
+              reviews: number;
+            };
             distance: number;
             services: {
               name: string;
@@ -265,7 +342,7 @@ export default async function storeRoutes(
     WHERE
       s.latitude IS NOT NULL
       AND s.longitude IS NOT NULL
-      AND s."isActive" = true
+      AND s."isLive" = true
     GROUP BY s.id, s.name, s."coverImage", s.address, s.rating, rv.review_count
     ORDER BY distance ASC
     LIMIT 6;
