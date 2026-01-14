@@ -84,7 +84,7 @@ export const updateProfileSchema = z.object({
 // #region: Bookmark Schemas
 
 export const createBookmarkSchema = z.object({
-  storeId: z.uuid("NoStore"),
+  storeId: z.string().min(1, "StoreIdRequired"),
 });
 
 // #endregion
@@ -179,18 +179,20 @@ export const workingHoursSchema = z.object({
   // but if it's part of the body, you'd add: storeId: zodUuid,
 });
 
-// --- Review Schemas ---
+// #region: Review Schemas
 
-export const createReviewSchema = z.object({
+export const addReviewSchema = z.object({
   rating: z.number().int().min(1).max(5, "Rating must be between 1 and 5"),
-  content: z.string().optional(),
-  storeId: zodUuid,
+  content: z.string(),
+  storeId: z.string().min(1, "StoreIdRequired"),
 });
 
-export const updateReviewSchema = z.object({
+export const editReviewSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
-  content: z.string().optional(),
+  content: z.string(),
 });
+
+// #endregion
 
 // #region: Search Schemas
 

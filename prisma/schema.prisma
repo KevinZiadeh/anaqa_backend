@@ -225,17 +225,30 @@ model Staff {
 }
 
 model WorkingHours {
-  id              String      @id @default(uuid())
-  dayOfWeek       DayOfWeek
-  openTime        String      // Format: "09:00"
-  closeTime       String      // Format: "18:00"
-  isClosed        Boolean     @default(false)
-  
-  storeId         String
-  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  id          String       @id @default(uuid())
+  dayOfWeek   DayOfWeek
+  openTime    String       // "09:00"
+  closeTime   String       // "18:00"
+  isClosed    Boolean      @default(false)
+
+  storeId     String
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  breaks      BreakTime[]
 
   @@unique([storeId, dayOfWeek])
   @@index([storeId])
+}
+
+model BreakTime {
+  id              String        @id @default(uuid())
+  startTime       String        // "12:00"
+  endTime         String        // "13:00"
+
+  workingHoursId  String
+  workingHours    WorkingHours  @relation(fields: [workingHoursId], references: [id], onDelete: Cascade)
+
+  @@index([workingHoursId])
 }
 
 model StaffAvailability {

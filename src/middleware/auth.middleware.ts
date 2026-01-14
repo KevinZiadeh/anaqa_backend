@@ -73,6 +73,23 @@ export async function authenticate(
   }
 }
 
+export async function optionalAuthenticate(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  try {
+    await request.jwtVerify();
+    const user = await prisma.user.findUnique({
+      where: { id: request.user.userId },
+    });
+    if (user && user.role === request.user.role) {
+      request.currentUser = user;
+    }
+  } catch (err) {
+    // No action needed; user remains unauthenticated
+  }
+}
+
 /**
  * A hook factory that returns a preHandler to check for user roles.
  * Ensures the authenticated user has one of the specified roles.

@@ -1,10 +1,11 @@
-import { authenticate } from "@/middleware/auth.middleware.js";
+import { authenticate, requireRole } from "@/middleware/auth.middleware.js";
 import { FastifyInstance } from "fastify";
-import { prisma } from "../../../lib/prisma.js";
+import { prisma } from "@/../lib/prisma.js";
 import {
   createBookmarkSchema,
   validate,
 } from "@/schemas/validation.schemas.js";
+import { UserRole } from "@/../generated/prisma/enums.js";
 
 export default async function favoriteRoutes(
   fastify: FastifyInstance,
@@ -39,8 +40,8 @@ export default async function favoriteRoutes(
               },
               services: {
                 where: {
-                  isActive: true, 
-                  isFeatured: true
+                  isActive: true,
+                  isFeatured: true,
                 },
                 orderBy: {
                   featureOrder: "asc",
@@ -49,7 +50,7 @@ export default async function favoriteRoutes(
                   name: true,
                   duration: true,
                   price: true,
-                  priceLocale: true
+                  priceLocale: true,
                 },
               },
             },
@@ -65,7 +66,11 @@ export default async function favoriteRoutes(
   fastify.post(
     "/",
     {
-      preHandler: [authenticate, validate(createBookmarkSchema)] as any,
+      preHandler: [
+        authenticate,
+        validate(createBookmarkSchema),
+        requireRole(UserRole.CLIENT),
+      ] as any,
     },
     async (request, reply) => {
       try {
@@ -74,13 +79,13 @@ export default async function favoriteRoutes(
 
         // Check if store exists
         const store = await prisma.store.findUnique({
-          where: { id: storeId, isActive: true },
+          where: { id: storeId, isLive: true },
         });
 
         if (!store) {
           return reply
             .code(404)
-            .send({ error: "OperationFailed", message: ["NoStore"] });
+            .send({ error: "OperationFailed", details: ["NoStore"] });
         }
 
         // Create bookmark (will fail if already exists due to unique constraint)
@@ -103,7 +108,7 @@ export default async function favoriteRoutes(
         console.error(error);
         return reply
           .status(499)
-          .send({ error: "OperationFailed", message: ["NoStore"] });
+          .send({ error: "OperationFailed", details: ["NoStore"] });
       }
     }
   );
@@ -112,7 +117,7 @@ export default async function favoriteRoutes(
   fastify.delete<{ Params: { storeId: string } }>(
     "/:storeId",
     {
-      preHandler: authenticate,
+      preHandler: [authenticate, requireRole(UserRole.CLIENT)],
     },
     async (request, reply) => {
       const { storeId } = request.params;
