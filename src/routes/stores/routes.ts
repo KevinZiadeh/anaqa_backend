@@ -1,16 +1,9 @@
-import {
-  optionalAuthenticate
-} from "@/middleware/auth.middleware.js";
-import {
-  validate,
-  searchStoresSchema,
-} from "@/schemas/validation.schemas.js";
+import { optionalAuthenticate } from "@/middleware/auth.middleware.js";
+import { validate, searchStoresSchema } from "@/schemas/validation.schemas.js";
 
 import { prisma } from "../../../lib/prisma.js";
 import { FastifyInstance } from "fastify";
-import {
-  Prisma, Store
-} from "../../../generated/prisma/client.js";
+import { Prisma, Store } from "../../../generated/prisma/client.js";
 import z from "zod";
 
 export const SortOptions = {
@@ -266,6 +259,9 @@ export default async function storeRoutes(
             rating: true,
             trendingScore: true,
           },
+          where: {
+            isLive: true
+          },
           take: 6,
           orderBy: { trendingScore: "desc" },
         }),
@@ -276,6 +272,9 @@ export default async function storeRoutes(
             coverImage: true,
             address: true,
             rating: true,
+          },
+          where: {
+            isLive: true
           },
           take: 6,
           orderBy: { rating: "desc" },
@@ -351,7 +350,10 @@ export default async function storeRoutes(
   );
 
   // Get Store Details
-  fastify.get<{ Params: { id: string } }>(
+  fastify.get<{
+    Params: { id: string };
+    Querystring: { latitude?: number; longitude?: number };
+  }>(
     "/:id",
     {
       preHandler: optionalAuthenticate,
@@ -360,8 +362,12 @@ export default async function storeRoutes(
       const { id } = request.params;
       const userId = request.currentUser?.id;
 
+      // Get coordinates from query or default to Beirut
+      const userLat = request.query.latitude ?? 33.8938;
+      const userLon = request.query.longitude ?? 35.5018;
+
       const store = await prisma.store.findUnique({
-        where: { id },
+        where: { id, isLive: true },
         include: {
           services: {
             where: { isActive: true },
@@ -406,10 +412,25 @@ export default async function storeRoutes(
           .send({ error: "OperationFailed", details: ["NoStore"] });
       }
 
+      // Calculate distance if store has coordinates
+      let distance: number | null = null;
+      if (store.latitude !== null && store.longitude !== null) {
+        const result = await prisma.$queryRaw<{ distance: number }[]>`
+          SELECT earth_distance(
+            ll_to_earth(${userLat}, ${userLon}),
+            ll_to_earth(${store.latitude}, ${store.longitude})
+          ) AS distance
+        `;
+        const meters = result[0]?.distance ?? null;
+
+        distance = meters !== null ? Number((meters / 1000).toFixed(1)) : null;
+      }
+
       const isBookmarked = userId ? store.bookmarks.length > 0 : false;
 
       return reply.send({
         ...store,
+        distance,
         isBookmarked,
         bookmarks: undefined, // Remove the bookmarks array from the response
         isPaid: undefined, // Remove the isPaid from the response

@@ -40,7 +40,7 @@ enum BookingStatus {
 
 enum PaymentMethod {
   CASH
-  CASH_AND_CARD
+  CARD
 }
 
 enum PaymentCurrency {
@@ -122,7 +122,7 @@ model Store {
   isPaid          Boolean        @default(false)
   rating          Int            @default(3)
   trendingScore   Int            @default(5)
-  acceptedPaymentMethods PaymentMethod[] @default([CASH, CASH_AND_CARD])
+  acceptedPaymentMethods PaymentMethod[] @default([CASH])
   
   // Store owner
   ownerId         String
